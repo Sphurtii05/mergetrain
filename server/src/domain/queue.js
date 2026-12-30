@@ -54,24 +54,18 @@ export function decideQueue(input) {
   assertInput(input);
 
   const { mainVersion, queue, results } = input;
-  const latestResultById = new Map();
-  for (const result of results) {
-    latestResultById.set(result.id, result);
-  }
-
   const decisions = [];
-  const mergedIds = [];
 
   for (let index = 0; index < queue.length; index += 1) {
     const change = queue[index];
-    const result = latestResultById.get(change.id);
     const expectedAheadIds = queue.slice(0, index).map(({ id }) => id);
-    const isCurrent = result !== undefined &&
-      result.revision === change.revision &&
-      result.mainVersion === mainVersion &&
-      sameIds(result.aheadIds, expectedAheadIds);
+    const result = results.find((candidate) =>
+      candidate.id === change.id &&
+      candidate.revision === change.revision &&
+      candidate.mainVersion === mainVersion &&
+      sameIds(candidate.aheadIds, expectedAheadIds));
 
-    if (!isCurrent) {
+    if (result === undefined) {
       decisions.push(decision(change.id, "wait"));
       for (const behind of queue.slice(index + 1)) {
         decisions.push(decision(behind.id, "wait"));
@@ -81,21 +75,12 @@ export function decideQueue(input) {
 
     if (result.passed) {
       decisions.push(decision(change.id, "merge"));
-      mergedIds.push(change.id);
       continue;
     }
 
-    if (sameIds(expectedAheadIds, mergedIds)) {
-      decisions.push(decision(change.id, "eject", result.reason));
-      for (const behind of queue.slice(index + 1)) {
-        decisions.push(decision(behind.id, "retest"));
-      }
-      return decisions;
-    }
-
-    decisions.push(decision(change.id, "wait"));
+    decisions.push(decision(change.id, "eject", result.reason));
     for (const behind of queue.slice(index + 1)) {
-      decisions.push(decision(behind.id, "wait"));
+      decisions.push(decision(behind.id, "retest"));
     }
     return decisions;
   }

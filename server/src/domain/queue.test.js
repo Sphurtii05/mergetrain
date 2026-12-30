@@ -28,6 +28,17 @@ describe("decideQueue", () => {
     ]);
   });
 
+  it("uses a current result even when a stale result arrives after it", () => {
+    expect(decideQueue({
+      mainVersion: "main-1",
+      queue: [change("a")],
+      results: [
+        result("a", [], true),
+        { ...result("a", [], false), revision: 0 },
+      ],
+    })).toEqual([{ id: "a", action: "merge" }]);
+  });
+
   it("ejects a failing first change and retests every change behind it", () => {
     expect(decideQueue({
       mainVersion: "main-1",
@@ -101,7 +112,7 @@ describe("decideQueue", () => {
     ]);
   });
 
-  it("keeps a failing change waiting until every change ahead has passed", () => {
+  it("ejects a failing change only after every change ahead has passed", () => {
     expect(decideQueue({
       mainVersion: "main-1",
       queue: [change("a"), change("b")],
@@ -110,6 +121,14 @@ describe("decideQueue", () => {
       { id: "a", action: "eject" },
       { id: "b", action: "retest" },
     ]);
+  });
+
+  it("waits when a result includes a change that has left the queue", () => {
+    expect(decideQueue({
+      mainVersion: "main-1",
+      queue: [change("b")],
+      results: [result("b", ["a"], true)],
+    })).toEqual([{ id: "b", action: "wait" }]);
   });
 
   it("does not mutate the queue or results", () => {
