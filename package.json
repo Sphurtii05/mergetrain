@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server/src/server.js",
+    "seed": "node server/src/seed.js",
     "test": "vitest"
   },
   "devDependencies": {
