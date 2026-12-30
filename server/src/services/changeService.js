@@ -138,7 +138,7 @@ export class ChangeService {
     const updated = await this.Change.findOneAndUpdate(
       { _id: id, owner, revision: change.revision, status: { $in: editableStatuses } },
       { $set: update },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
     if (!updated) throw new AppError(409, "Change changed while it was being edited");
     return presentChange(updated);
@@ -178,7 +178,7 @@ export class ChangeService {
     const updated = await this.Change.findOneAndUpdate(
       { _id: id, owner, status: { $in: editableStatuses } },
       { $set: { status: "queued", queuePosition: counter.value } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
     if (!updated) throw new AppError(409, "Change has already been submitted");
     return presentChange(updated);

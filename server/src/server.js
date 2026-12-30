@@ -3,6 +3,11 @@ import mongoose from "mongoose";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { createApp } from "./app.js";
+import { createQueueWorker } from "./services/queueWorker.js";
+import Change from "./models/Change.js";
+import MainVersion from "./models/MainVersion.js";
+import CheckJob from "./models/CheckJob.js";
+import QueueCounter from "./models/QueueCounter.js";
 
 const rootDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 dotenv.config({ path: resolve(rootDirectory, ".env") });
@@ -15,6 +20,8 @@ if (missing.length > 0) {
   try {
     await mongoose.connect(process.env.MONGODB_URI);
     const app = createApp({ jwtSecret: process.env.JWT_SECRET });
+    const worker = createQueueWorker({ Change, MainVersion, CheckJob, QueueCounter });
+    worker.start();
     const port = Number(process.env.PORT ?? 3000);
     app.listen(port, () => console.log(`MergeTrain server listening on port ${port}`));
   } catch (error) {

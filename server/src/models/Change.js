@@ -11,6 +11,7 @@ const changeSchema = new mongoose.Schema({
     default: "draft",
     required: true,
   },
+  rejectionReason: { type: String, default: null },
   queuePosition: { type: Number, min: 0, default: null },
   edits: { type: String, required: true, validate: isJsonString },
   files: { type: String, required: true, validate: isJsonString },
