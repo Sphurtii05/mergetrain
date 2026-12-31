@@ -65,6 +65,7 @@ function presentChange(change) {
     revision: change.revision,
     status: change.status,
     queuePosition: change.queuePosition ?? null,
+    rejectionReason: change.rejectionReason ?? null,
     edits: parseJson(change.edits, "edits"),
     files: parseJson(change.files, "files"),
     createdAt: change.createdAt,

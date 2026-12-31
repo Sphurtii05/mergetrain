@@ -200,6 +200,27 @@ describe("authenticated change API", () => {
       files: initialMainFiles,
     });
   });
+
+  it("returns a rejected change's stored reason from list and detail", async () => {
+    const created = await auth(request(app).post("/api/changes")
+      .send({ title: "Broken reference", edits: validEdit })).expect(201);
+    Object.assign(models.Change.records[0], {
+      status: "rejected",
+      queuePosition: null,
+      rejectionReason: 'Reference target "database.json#/connection/dbUrl" does not exist',
+    });
+
+    const list = await auth(request(app).get("/api/changes")).expect(200);
+    expect(list.body[0]).toMatchObject({
+      status: "rejected",
+      rejectionReason: 'Reference target "database.json#/connection/dbUrl" does not exist',
+    });
+    const detail = await auth(request(app).get(`/api/changes/${created.body.id}`)).expect(200);
+    expect(detail.body).toMatchObject({
+      status: "rejected",
+      rejectionReason: 'Reference target "database.json#/connection/dbUrl" does not exist',
+    });
+  });
 });
 
 describe("initial main seed", () => {

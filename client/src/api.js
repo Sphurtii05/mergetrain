@@ -1,0 +1,50 @@
+const TOKEN_KEY = "mergetrain-token";
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function saveToken(token) {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem("mergetrain-user");
+}
+
+export function tokenExpired(token = getToken()) {
+  if (!token) return true;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp !== "number" || payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
+export async function api(path, options = {}) {
+  const headers = new Headers(options.headers ?? {});
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (options.body !== undefined) headers.set("Content-Type", "application/json");
+
+  let response;
+  try {
+    response = await fetch(path, { ...options, headers });
+  } catch {
+    throw new Error("Could not reach MergeTrain. Check that the server is running.");
+  }
+  if (response.status === 401) {
+    clearToken();
+    window.dispatchEvent(new Event("auth-expired"));
+    throw new Error("Your session expired. Please sign in again.");
+  }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error ?? `Request failed (${response.status})`);
+  return body;
+}
+
+export function request(method, body) {
+  return { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
+}
