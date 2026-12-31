@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, clearToken, getToken, request, saveToken, tokenExpired } from "./api.js";
 import { exampleA, exampleB } from "./examples.js";
+import QueueTrain from "./QueueTrain.jsx";
 
 const icons = { queued: "◷", merged: "✓", rejected: "!" };
 const labels = { queued: "Queued", merged: "Merged", rejected: "Rejected" };
@@ -18,6 +19,31 @@ function usePath() {
     return () => window.removeEventListener("popstate", update);
   }, []);
   return path;
+}
+
+function readUser() {
+  try {
+    const stored = localStorage.getItem("mergetrain-user");
+    return stored ? JSON.parse(stored) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveUser(user) {
+  try {
+    localStorage.setItem("mergetrain-user", JSON.stringify(user));
+  } catch {
+    // The active session can continue with the in-memory user state.
+  }
+}
+
+function removeUser() {
+  try {
+    localStorage.removeItem("mergetrain-user");
+  } catch {
+    // Storage may be blocked by the browser.
+  }
 }
 
 function Message({ error, info }) {
@@ -131,12 +157,13 @@ function readableReason(reason = "") {
   };
 }
 
-function QueuePage({ user, onChanged, onNew }) {
+function QueuePage({ user, onChanged, onNew, submittedChange, onSubmittedConsumed }) {
   const [changes, setChanges] = useState(null);
   const [error, setError] = useState("");
   const [changedIds, setChangedIds] = useState([]);
   const previousStatuses = useRef({});
   const [lastUpdate, setLastUpdate] = useState(0);
+  const [mainVersion, setMainVersion] = useState(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -147,6 +174,12 @@ function QueuePage({ user, onChanged, onNew }) {
       setChangedIds(next.filter((change) => previousStatuses.current[change.id] &&
         previousStatuses.current[change.id] !== change.status).map((change) => change.id));
       previousStatuses.current = Object.fromEntries(next.map((change) => [change.id, change.status]));
+      try {
+        const main = await api("/api/main");
+        setMainVersion(main.versionNumber);
+      } catch (reason) {
+        setError(reason.message);
+      }
     } catch (reason) {
       setError(reason.message);
     }
@@ -157,7 +190,6 @@ function QueuePage({ user, onChanged, onNew }) {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  const queued = useMemo(() => (changes ?? []).filter((change) => change.status === "queued").sort((a, b) => a.queuePosition - b.queuePosition), [changes]);
   const merged = useMemo(() => (changes ?? []).filter((change) => change.status === "merged"), [changes]);
   const rejected = useMemo(() => (changes ?? []).filter((change) => change.status === "rejected"), [changes]);
 
@@ -169,37 +201,24 @@ function QueuePage({ user, onChanged, onNew }) {
         <button className="button primary" onClick={onNew}>＋ New change</button>
       </div>
       <Message error={error} />
-      {changes?.length === 0 ? (
+      {changes?.length === 0 && (
         <section className="empty-board">
           <span className="empty-icon" aria-hidden="true">↗</span>
           <h2>The track is clear</h2><p>No changes are moving yet. Load an example to see how a change travels.</p>
           <button className="button primary" onClick={() => { onChanged(exampleA); }}>Load example A</button>
         </section>
-      ) : (
-        <>
-          <section className="track-panel">
-            <div className="track-heading"><div><p className="eyebrow">IN MERGE ORDER</p><h2>Next to main</h2></div><span className="updated-note">{lastUpdate ? "Live" : ""} <span className="live-dot" /></span></div>
-            <div className="train-track">
-              <div className="main-station"><span className="station-mark">M</span><strong>main</strong><small>current</small></div>
-              <div className="rail-segment" aria-hidden="true" />
-              {queued.length === 0 ? <div className="track-empty">No changes waiting to merge.</div> : queued.map((change, index) => (
-                <div className="train-car-wrap" key={change.id}>
-                  <div className="rail-segment" aria-hidden="true" />
-                  <button className={`train-car ${changedIds.includes(change.id) ? "status-changed" : ""}`} onClick={() => go(`/changes/${change.id}`)}>
-                    <span className="car-number">#{change.queuePosition ?? index + 1}</span><strong>{change.title}</strong>
-                    <IconStatus status="queued" /><small>revision {change.revision}</small>
-                  </button>
-                </div>
-              ))}
-              <div className="rail-end" aria-hidden="true" />
-            </div>
-          </section>
-          <div className="history-sections">
-            <HistorySection title="Merged" status="merged" changes={merged} changedIds={changedIds} user={user} onChanged={onChanged} />
-            <HistorySection title="Rejected · left the track" status="rejected" changes={rejected} changedIds={changedIds} user={user} onChanged={onChanged} />
-          </div>
-        </>
       )}
+      <QueueTrain
+        changes={changes ?? []}
+        submittedChange={submittedChange}
+        onSubmittedConsumed={onSubmittedConsumed}
+        mainVersion={mainVersion}
+        onOpen={(change) => go(`/changes/${change.id}`)}
+      />
+      {changes?.length > 0 && <div className="history-sections">
+        <HistorySection title="Merged" status="merged" changes={merged} changedIds={changedIds} user={user} onChanged={onChanged} />
+        <HistorySection title="Rejected · left the track" status="rejected" changes={rejected} changedIds={changedIds} user={user} onChanged={onChanged} />
+      </div>}
       <p className="polling-note">Board updates automatically · <time>{lastUpdate ? new Date(lastUpdate).toLocaleTimeString() : "waiting"}</time></p>
     </main>
   );
@@ -398,18 +417,16 @@ function MainPage() {
 
 export default function App() {
   const path = usePath();
-  const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem("mergetrain-user");
-    try { return stored ? JSON.parse(stored) : null; } catch { return null; }
-  });
+  const [user, setUser] = useState(readUser);
   const [draftToEdit, setDraftToEdit] = useState(null);
+  const [submittedChange, setSubmittedChange] = useState(null);
   const [forcedAuth, setForcedAuth] = useState(tokenExpired());
 
   useEffect(() => {
     const expired = () => {
       setUser(null);
       setForcedAuth(true);
-      localStorage.removeItem("mergetrain-user");
+      removeUser();
     };
     window.addEventListener("auth-expired", expired);
     if (tokenExpired()) {
@@ -420,14 +437,14 @@ export default function App() {
   }, []);
 
   function login(nextUser) {
-    localStorage.setItem("mergetrain-user", JSON.stringify(nextUser));
+    saveUser(nextUser);
     setUser(nextUser);
     setForcedAuth(false);
     go("/");
   }
   function logout() {
     clearToken();
-    localStorage.removeItem("mergetrain-user");
+    removeUser();
     setUser(null);
     setForcedAuth(true);
   }
@@ -443,10 +460,16 @@ export default function App() {
   if (forcedAuth || !getToken()) return <AuthPage onLogin={login} />;
 
   let page;
-  if (path === "/new") page = <EditorPage key={draftToEdit?.id ?? "new"} user={user} initialChange={draftToEdit} onSubmitted={() => setDraftToEdit(null)} />;
+  if (path === "/new") page = <EditorPage key={draftToEdit?.id ?? "new"} user={user} initialChange={draftToEdit} onSubmitted={(change) => { setDraftToEdit(null); setSubmittedChange(change); }} />;
   else if (path.startsWith("/changes/")) page = <DetailPage id={decodeURIComponent(path.split("/")[2])} user={user} onEdit={editChange} />;
   else if (path === "/main") page = <MainPage />;
-  else page = <QueuePage user={user} onChanged={editChange} onNew={newChange} />;
+  else page = <QueuePage
+    user={user}
+    onChanged={editChange}
+    onNew={newChange}
+    submittedChange={submittedChange}
+    onSubmittedConsumed={() => setSubmittedChange(null)}
+  />;
 
   return <div className="app-shell"><Header user={user} active={path === "/new" ? "/new" : path === "/main" ? "/main" : "/"} onLogout={logout} onNew={newChange} />{page}<footer className="footer"><span>MergeTrain</span><span>Changes move forward, safely.</span></footer></div>;
 }

@@ -1,16 +1,33 @@
 const TOKEN_KEY = "mergetrain-token";
+let memoryToken = null;
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) memoryToken = token;
+    return token || memoryToken;
+  } catch {
+    return memoryToken;
+  }
 }
 
 export function saveToken(token) {
-  localStorage.setItem(TOKEN_KEY, token);
+  memoryToken = token;
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // The current session can still authenticate in memory.
+  }
 }
 
 export function clearToken() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem("mergetrain-user");
+  memoryToken = null;
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem("mergetrain-user");
+  } catch {
+    // Storage may be blocked by the browser.
+  }
 }
 
 export function tokenExpired(token = getToken()) {
