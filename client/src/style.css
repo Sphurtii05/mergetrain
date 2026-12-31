@@ -120,6 +120,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .signal-merged { background:#18875a; box-shadow:0 0 0 4px #dcefe5; }
 .signal-rejected { background:#c3473e; box-shadow:0 0 0 4px #f5e2e0; }
 .queue-train-scene { position:relative; min-height:260px; margin-top:12px; overflow:hidden; border:1px solid #e5eaf1; border-radius:8px; background:linear-gradient(180deg,#f6f9fd 0%,#f6f9fd 62%,#edf2f7 100%); }
+.queue-train-3d { position:relative; width:100%; height:min(54vw, 480px); min-height:380px; margin-top:12px; overflow:hidden; border:1px solid #d7dde0; border-radius:8px; background:#dce2e5; box-shadow:inset 0 1px #ffffff80, 0 8px 25px #17203312; }
+.queue-train-3d > .queue-train-scene { height:100%; min-height:100%; margin:0; }
+.queue-train-3d canvas { display:block; width:100%; height:100%; touch-action:pan-y; }
+.queue-train-loading { display:grid; min-height:380px; place-items:center; color:#5d6871; font:500 12px var(--mono); }
+.train-3d-label { display:flex; flex-direction:column; align-items:center; padding:4px 9px; border:1px solid #52616d66; border-radius:4px; background:#293744e8; box-shadow:0 2px 8px #17203326; color:#f0f2ef; font:600 11px var(--mono); white-space:nowrap; }
+.train-3d-label span { margin-top:2px; color:#c0c9c9; font-size:9px; }
+.coach-label { max-width:145px; overflow:hidden; border-color:#81878388; background:#e8e6dce8; color:#27323a; font:500 10px "IBM Plex Sans",sans-serif; text-overflow:ellipsis; }
+.signal-3d-label { padding:3px 6px; border-radius:3px; background:#242d31dd; color:#eceeea; font:600 8px var(--mono); letter-spacing:.5px; white-space:nowrap; }
+.rejection-3d-card { display:flex; flex-direction:column; gap:6px; width:170px; padding:8px 10px; border:1px solid #a95049aa; border-left:3px solid #b9473f; border-radius:4px; background:#f5f2ebed; box-shadow:0 4px 14px #17203335; color:#493631; font:500 10px/1.4 "IBM Plex Sans",sans-serif; }
+.rejection-3d-card strong { max-height:43px; overflow:hidden; font-weight:600; }
+.rejection-3d-card button { align-self:flex-start; border:0; padding:0; background:none; color:#2457d6; font:600 10px "IBM Plex Sans",sans-serif; cursor:pointer; }
+.rejection-3d-card button:hover { text-decoration:underline; }
 .queue-train-line { position:absolute; z-index:0; left:0; right:0; bottom:55px; height:13px; border-top:3px solid #65748a; border-bottom:3px solid #65748a; background:repeating-linear-gradient(90deg,transparent 0 17px,#aeb9c8 17px 21px); }
 .switch-branch { position:absolute; z-index:0; left:16%; bottom:17px; width:220px; height:134px; overflow:visible; fill:none; stroke:#7e8ca0; stroke-width:3; }
 .switch-branch .switch-sleeper { stroke:#aeb9c8; stroke-width:5; stroke-dasharray:2 16; stroke-linecap:round; }
@@ -251,6 +263,8 @@ input::placeholder { color:#9AA4B3; }
   .queue-train-heading > div:first-child { flex:1 0 100%; }
   .queue-train-heading h2 { font-size:18px; }
   .queue-train-scene { min-height:440px; margin-top:14px; }
+  .queue-train-3d { height:430px; min-height:380px; margin-top:14px; }
+  .queue-train-3d canvas { touch-action:pan-y; }
   .queue-train-line { top:0; bottom:0; left:35px; right:auto; width:13px; height:auto; border:0; border-left:3px solid #65748a; border-right:3px solid #65748a; background:repeating-linear-gradient(180deg,transparent 0 17px,#aeb9c8 17px 21px); }
   .switch-branch { top:95px; bottom:auto; left:-5px; width:140px; height:140px; transform:rotate(90deg); transform-origin:34px 42px; }
   .queue-train-cars { flex-direction:column; align-items:flex-start; gap:13px; min-height:0; padding:20px 16px 10px 57px; overflow:visible; }

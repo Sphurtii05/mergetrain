@@ -213,7 +213,9 @@ function QueuePage({ user, onChanged, onNew, submittedChange, onSubmittedConsume
         submittedChange={submittedChange}
         onSubmittedConsumed={onSubmittedConsumed}
         mainVersion={mainVersion}
+        user={user}
         onOpen={(change) => go(`/changes/${change.id}`)}
+        onResubmit={(change) => onChanged(change)}
       />
       {changes?.length > 0 && <div className="history-sections">
         <HistorySection title="Merged" status="merged" changes={merged} changedIds={changedIds} user={user} onChanged={onChanged} />

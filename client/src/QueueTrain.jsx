@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
+const QueueTrain3D = lazy(() => import("./QueueTrain3D.jsx"));
 const STORAGE_KEY = "mergetrain-queue-train-v1";
 const terminalStatuses = new Set(["merged", "rejected"]);
 let memoryState;
@@ -53,6 +54,7 @@ function outcomeFor(change) {
     status: change.status,
     rejectionReason: change.rejectionReason,
     queuePosition: change.queuePosition,
+    owner: change.owner,
   };
 }
 
@@ -100,7 +102,79 @@ function Coach({ change, index, onOpen }) {
   );
 }
 
-export default function QueueTrain({ changes, submittedChange, onSubmittedConsumed, mainVersion, onOpen }) {
+class SceneErrorBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onFailure();
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function QueueTrain2DScene({ active, phase, queued, visibleVersion, reducedMotion, isNarrow, onOpen, onResubmit, userId }) {
+  const signal = active ? (phase === "checking" ? "checking" : active.status) : "ready";
+  const travel = active?.status === "rejected"
+    ? (isNarrow ? { x: [0, 32, 86], y: [0, 17, 68], rotate: [0, 6, 82] } : { x: [0, 56, 170], y: [0, 20, 78], rotate: [0, 6, 82] })
+    : isNarrow ? { x: [0, 0, 0], y: [91, -5, 0], rotate: [0, 0, 0] }
+      : { x: [210, -7, 0], y: [0, -5, 0], rotate: [0, 0, 0] };
+  const startPosition = active?.status === "merged" && !isNarrow
+    ? { x: 210, y: 0 }
+    : active?.status === "rejected" && isNarrow ? { x: 0, y: 91 } : { x: 0, y: 0 };
+
+  return (
+    <div className="queue-train-scene">
+      <div className="queue-train-line" aria-hidden="true" />
+      <svg className="switch-branch" viewBox="0 0 200 120" aria-hidden="true">
+        <path d="M0 40 C60 40 54 102 126 102 H198" />
+        <path d="M0 47 C54 47 50 110 126 110 H198" />
+        <path d="M19 28v29m21-22v25m20-13v18m20 0v20m20 0v20m22-3v18m23-11v18m21-10v18" className="switch-sleeper" />
+      </svg>
+      <div className="queue-train-cars">
+        <Engine version={visibleVersion} reducedMotion={reducedMotion} />
+        {queued.map((change, index) => <Coach key={change.id} change={change} index={index} onOpen={onOpen} />)}
+      </div>
+      <div className="run-lane" aria-live="polite" aria-atomic="true">
+        {active && (
+          <>
+            <motion.svg className="run-track-art" viewBox="0 0 700 92" preserveAspectRatio="none" aria-hidden="true"
+              animate={phase === "outcome" && active.status === "rejected" && !reducedMotion ? { x: [0, -3, 3, 0] } : { x: 0 }}
+              transition={{ duration: 0.34, repeat: phase === "outcome" && active.status === "rejected" && !reducedMotion ? 1 : 0 }}>
+              <path d="M0 54H700M0 62H700" className="run-rail" />
+              <path d="M0 54 C100 54 86 84 190 84 H280" className="run-side-rail" />
+              <path d="M18 45v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25" className="run-sleepers" />
+            </motion.svg>
+            {phase === "checking" && !reducedMotion && <motion.span className="scan-line" initial={{ x: "-20%" }} animate={{ x: "120%" }} transition={{ duration: 0.9, ease: "linear" }} />}
+            <motion.div
+              className={`outcome-coach outcome-${active.status}`}
+              initial={reducedMotion ? false : { ...startPosition, rotate: 0, opacity: 1 }}
+              animate={phase === "checking"
+                ? { ...startPosition, rotate: 0, opacity: 1 }
+                : { ...travel, opacity: 1 }}
+              transition={{ duration: reducedMotion ? 0 : 1.1, ease: "easeInOut" }}
+            >
+              <span className="coach-position">{active.status === "merged" ? "✓ MERGED" : "↘ REJECTED"}</span>
+              <strong title={active.title}>{active.title}</strong>
+              {active.status === "rejected" && phase === "outcome" && <span className="outcome-reason">{active.rejectionReason || "Validation failed"}</span>}
+              {active.status === "rejected" && phase === "outcome" && userId != null &&
+                String(active.owner) === String(userId) &&
+                <button type="button" className="text-button resubmit-link" onClick={() => onResubmit(active)}>Edit and resubmit</button>}
+              {phase === "outcome" && active.status === "rejected" && !reducedMotion && <motion.span className="dust-puff" animate={{ opacity: [0, 0.75, 0], scale: [0.6, 1.2, 1.7] }} transition={{ duration: 1.1 }} />}
+            </motion.div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function QueueTrain({ changes, submittedChange, onSubmittedConsumed, mainVersion, onOpen, onResubmit, user }) {
   const reducedMotion = useReducedMotion();
   const [stored, setStored] = useState(readState);
   const storedRef = useRef(stored);
@@ -109,9 +183,11 @@ export default function QueueTrain({ changes, submittedChange, onSubmittedConsum
   const [phase, setPhase] = useState("idle");
   const [isNarrow, setIsNarrow] = useState(() => window.matchMedia("(max-width: 740px)").matches);
   const [displayVersion, setDisplayVersion] = useState(stored.displayVersion ?? mainVersion ?? null);
+  const [sceneFailed, setSceneFailed] = useState(false);
   const running = useRef(false);
   const pendingRef = useRef(pending);
   const lastHeadId = pending[0]?.id;
+  const failScene = useCallback(() => setSceneFailed(true), []);
 
   function commitState(next) {
     storedRef.current = next;
@@ -233,14 +309,11 @@ export default function QueueTrain({ changes, submittedChange, onSubmittedConsum
   const queued = [...(changes ?? [])].filter((change) => change.status === "queued")
     .sort((a, b) => (Number.isFinite(a.queuePosition) ? a.queuePosition : Number.MAX_SAFE_INTEGER) -
       (Number.isFinite(b.queuePosition) ? b.queuePosition : Number.MAX_SAFE_INTEGER));
+  const activeChange = active && active.owner == null
+    ? { ...active, owner: changes?.find((change) => String(change.id) === String(active.id))?.owner }
+    : active;
   const signal = active ? (phase === "checking" ? "checking" : active.status) : "ready";
-  const travel = active?.status === "rejected"
-    ? (isNarrow ? { x: [0, 32, 86], y: [0, 17, 68], rotate: [0, 6, 82] } : { x: [0, 56, 170], y: [0, 20, 78], rotate: [0, 6, 82] })
-    : isNarrow ? { x: [0, 0, 0], y: [91, -5, 0], rotate: [0, 0, 0] }
-      : { x: [210, -7, 0], y: [0, -5, 0], rotate: [0, 0, 0] };
-  const startPosition = active?.status === "merged" && !isNarrow
-    ? { x: 210, y: 0 }
-    : active?.status === "rejected" && isNarrow ? { x: 0, y: 91 } : { x: 0, y: 0 };
+  const use3D = !reducedMotion && !sceneFailed;
 
   return (
     <section className={`queue-train-panel ${active ? `run-${active.status} phase-${phase}` : ""}`} aria-label="Animated merge train">
@@ -253,45 +326,26 @@ export default function QueueTrain({ changes, submittedChange, onSubmittedConsum
         <button className="button quiet small replay-button" onClick={replay} disabled={!stored.lastRun.length || pending.length > 0 || Boolean(active)}>Replay last run</button>
       </div>
 
-      <div className="queue-train-scene">
-        <div className="queue-train-line" aria-hidden="true" />
-        <svg className="switch-branch" viewBox="0 0 200 120" aria-hidden="true">
-          <path d="M0 40 C60 40 54 102 126 102 H198" />
-          <path d="M0 47 C54 47 50 110 126 110 H198" />
-          <path d="M19 28v29m21-22v25m20-13v18m20 0v20m20 0v20m22-3v18m23-11v18m21-10v18" className="switch-sleeper" />
-        </svg>
-        <div className="queue-train-cars">
-          <Engine version={visibleVersion} reducedMotion={reducedMotion} />
-          {queued.map((change, index) => <Coach key={change.id} change={change} index={index} onOpen={onOpen} />)}
-        </div>
-        <div className="run-lane" aria-live="polite" aria-atomic="true">
-          {active && (
-            <>
-              <motion.svg className="run-track-art" viewBox="0 0 700 92" preserveAspectRatio="none" aria-hidden="true"
-                animate={phase === "outcome" && active.status === "rejected" && !reducedMotion ? { x: [0, -3, 3, 0] } : { x: 0 }}
-                transition={{ duration: 0.34, repeat: phase === "outcome" && active.status === "rejected" && !reducedMotion ? 1 : 0 }}>
-                <path d="M0 54H700M0 62H700" className="run-rail" />
-                <path d="M0 54 C100 54 86 84 190 84 H280" className="run-side-rail" />
-                <path d="M18 45v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25m28-25v25" className="run-sleepers" />
-              </motion.svg>
-              {phase === "checking" && !reducedMotion && <motion.span className="scan-line" initial={{ x: "-20%" }} animate={{ x: "120%" }} transition={{ duration: 0.9, ease: "linear" }} />}
-              <motion.div
-                className={`outcome-coach outcome-${active.status}`}
-                initial={reducedMotion ? false : { ...startPosition, rotate: 0, opacity: 1 }}
-                animate={phase === "checking"
-                  ? { ...startPosition, rotate: 0, opacity: 1 }
-                  : { ...travel, opacity: 1 }}
-                transition={{ duration: reducedMotion ? 0 : 1.1, ease: "easeInOut" }}
-              >
-                <span className="coach-position">{active.status === "merged" ? "✓ MERGED" : "↘ REJECTED"}</span>
-                <strong title={active.title}>{active.title}</strong>
-                {active.status === "rejected" && phase === "outcome" && <span className="outcome-reason">{active.rejectionReason || "Validation failed"}</span>}
-                {phase === "outcome" && active.status === "rejected" && !reducedMotion && <motion.span className="dust-puff" animate={{ opacity: [0, 0.75, 0], scale: [0.6, 1.2, 1.7] }} transition={{ duration: 1.1 }} />}
-              </motion.div>
-            </>
-          )}
-        </div>
-      </div>
+      {use3D && <SceneErrorBoundary
+        onFailure={failScene}
+        fallback={<QueueTrain2DScene active={activeChange} phase={phase} queued={queued} visibleVersion={visibleVersion} reducedMotion={reducedMotion} isNarrow={isNarrow} onOpen={onOpen} onResubmit={onResubmit} userId={user?.id} />}
+      >
+        <Suspense fallback={<div className="queue-train-3d queue-train-loading" role="status">Loading 3D railway…</div>}>
+          <QueueTrain3D
+            changes={changes}
+            queued={queued}
+            active={activeChange}
+            phase={phase}
+            mainVersion={visibleVersion}
+            onFailure={failScene}
+            onResubmit={onResubmit}
+            user={user}
+            fallback={<QueueTrain2DScene active={activeChange} phase={phase} queued={queued} visibleVersion={visibleVersion} reducedMotion={reducedMotion} isNarrow={isNarrow} onOpen={onOpen} onResubmit={onResubmit} userId={user?.id} />}
+          />
+        </Suspense>
+      </SceneErrorBoundary>}
+
+      {!use3D && <QueueTrain2DScene active={activeChange} phase={phase} queued={queued} visibleVersion={visibleVersion} reducedMotion={reducedMotion} isNarrow={isNarrow} onOpen={onOpen} onResubmit={onResubmit} userId={user?.id} />}
       <p className="train-caption">{active ? `${active.status === "merged" ? "Coupling into main" : "Taking the side track"} · ${active.title}` : "Queued changes follow in merge order."}</p>
     </section>
   );
