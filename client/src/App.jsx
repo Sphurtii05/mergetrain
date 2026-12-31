@@ -98,13 +98,37 @@ function Header({ user, active, onLogout, onNew }) {
 }
 
 function readableReason(reason = "") {
+  if (!reason) {
+    return {
+      plain: "This change was rejected, but no reason was saved.",
+      reference: null
+    };
+  }
+
   const ref = reason.match(/Reference target ["']([^"']+)["'] does not exist/i);
-  if (ref) return { plain: `This change points to a value that is no longer there: ${ref[1]}`, reference: ref[1] };
+
+  if (ref) {
+    return {
+      plain: `This change points to a value that is no longer there: ${ref[1]}`,
+      reference: ref[1]
+    };
+  }
+
   if (/stale edit/i.test(reason)) {
     const target = reason.match(/in (.+?) at (.+?):/);
-    return { plain: target ? `The value at ${target[1]} ${target[2]} changed before this train arrived.` : "A value this change edits has changed since its snapshot.", reference: null };
+
+    return {
+      plain: target
+        ? `The value at ${target[1]} ${target[2]} changed before this train arrived.`
+        : "A value this change edits has changed since its snapshot.",
+      reference: null
+    };
   }
-  return { plain: reason || "The configuration did not pass validation.", reference: null };
+
+  return {
+    plain: reason || "The configuration did not pass validation.",
+    reference: null
+  };
 }
 
 function QueuePage({ user, onChanged, onNew }) {
