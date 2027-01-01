@@ -163,7 +163,9 @@ The server listens on `PORT`, defaulting to `3000`.
 In another terminal:
 
 ```bash
-npm run dev --prefix client
+cd client
+npm ci
+cd ..
 ```
 
 The Vite client listens on the address printed by Vite. Its `/api` proxy currently points to `http://localhost:5000`, while `.env.example` defaults the server to port `3000`. To use the example setup, either run the server on port `5000` or update `client/vite.config.js` to proxy `/api` to the server's actual port.
