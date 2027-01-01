@@ -135,11 +135,11 @@ PORT=3000
 
 ### 2. Install dependencies
 
-Install root/server dependencies and client dependencies:
-
 ```bash
-npm install
-npm install --prefix client
+npm ci
+cd client
+npm ci
+cd ..
 ```
 
 ### 3. Seed the initial main version
@@ -148,7 +148,7 @@ npm install --prefix client
 npm run seed
 ```
 
-Seeding creates the initial JSON configuration containing the `dbUrl` reference. It does not replace an existing main version.
+Seeding creates the initial configuration with the `dbUrl` reference. It does not replace an existing main version.
 
 ### 4. Start the server
 
@@ -156,47 +156,18 @@ Seeding creates the initial JSON configuration containing the `dbUrl` reference.
 npm start
 ```
 
-The server listens on `PORT`, defaulting to `3000`.
+The server listens on port `5000`, as set by `PORT` in `.env`.
 
 ### 5. Start the client
 
 In another terminal:
 
 ```bash
-cd client
-npm ci
-cd ..
+npm run dev --prefix client
 ```
 
-The Vite client listens on the address printed by Vite. Its `/api` proxy currently points to `http://localhost:5000`, while `.env.example` defaults the server to port `3000`. To use the example setup, either run the server on port `5000` or update `client/vite.config.js` to proxy `/api` to the server's actual port.
+Open the address Vite prints. It forwards `/api` requests to `http://localhost:5000`.
 
-## API endpoints
-
-All routes except registration and login require `Authorization: Bearer <token>`.
-
-### Authentication
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `POST` | `/api/auth/register` | Register a developer and return a JWT |
-| `POST` | `/api/auth/login` | Authenticate and return a JWT |
-
-### Main configuration
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/main` | Get the current main version and JSON files |
-
-### Changes
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `POST` | `/api/changes` | Create a draft change |
-| `GET` | `/api/changes` | List changes |
-| `GET` | `/api/changes/:id` | Get one change |
-| `PUT` | `/api/changes/:id` | Update a draft or rejected change |
-| `POST` | `/api/changes/:id/preview` | Preview edits; optionally provide `baseFiles` |
-| `POST` | `/api/changes/:id/submit` | Submit a draft or rejected change to the queue |
 
 ## Tests
 
@@ -224,11 +195,10 @@ The suite passed these test files:
 
 ## Screenshots
 
-The repository currently has no `docs/screenshots/` directory or images to embed.
 
-docs/screenshots/preview.png
-docs/screenshots/rejected.png
-docs/screenshots/main.png
+![Change preview](docs/screenshots/preview.png)
+![Rejected change](docs/screenshots/rejected.png)
+![Main configuration](docs/screenshots/main.png)
 
 ## Known limitations
 
@@ -239,7 +209,7 @@ docs/screenshots/main.png
 - The queue board uses React Three Fiber and Three.js, so the 3D bundle is large and can fall back to the 2D scene when rendering fails.
 - The queue worker runs inside the server process and polls every second.
 - MongoDB is a runtime dependency; the fake models used by tests are not an embedded database.
-- The client API proxy mismatch is a setup issue: `.env.example` uses port `3000`, while `client/vite.config.js` proxies to port `5000`.
+- The client API proxy mismatch is a setup issue: `.env.example` uses port `5000`, while `client/vite.config.js` proxies to port `5000`.
 
 ## CodeZero Activities
 
