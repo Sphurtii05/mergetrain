@@ -267,6 +267,6 @@ I used CodeZero to plan and implement one phase at a time. I also used a separat
 ### 4. Frontend and 3D railway
 - Asked: React screens, then a 3D queue scene with a 2D fallback.
 - Helped: generated the pages and scene.
-- Checked: [what you tested in the browser]
-- Changed: [what you fixed or asked to change]
-- Outcome: [what works now]
+ - Checked: ran the `dbUrl` example in the browser; one change merged and the other was rejected with the missing reference shown.
+- Changed: the dashboard crashed on a rejected change with no saved reason, so I handled that case. I also asked for a train animation, first in 2D and then in 3D.
+- Outcome: the queue shows merged and rejected changes with reasons, and the client production build passes.
